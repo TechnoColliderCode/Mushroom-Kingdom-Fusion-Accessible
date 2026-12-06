@@ -39,6 +39,7 @@ internal static class GameWindow
     public static IntPtr FindByMatch(string match)
     {
         var all = Enumerate();
+        bool explicitMatch = !string.IsNullOrEmpty(match);
 
         var byProcess = new List<WindowInfo>();
         var byTitle = new List<WindowInfo>();
@@ -49,13 +50,15 @@ internal static class GameWindow
             foreach (var w in all)
             {
                 if (Contains(w.ProcessName, needle)) byProcess.Add(w);
-                else if (Contains(w.Title, needle)) byTitle.Add(w);
+                else if (!NonGameProcesses.Contains(w.ProcessName) && Contains(w.Title, needle)) byTitle.Add(w);
             }
         }
 
-        if (!string.IsNullOrEmpty(match)) Classify(match);
-
-        if (byProcess.Count == 0 && byTitle.Count == 0)
+        if (explicitMatch)
+        {
+            Classify(match);
+        }
+        else
         {
             string[] defaults = { "mkfusion", "mushroom kingdom fusion", "fusion" };
             foreach (var d in defaults) Classify(d);
@@ -65,17 +68,26 @@ internal static class GameWindow
         IntPtr best = PickLargestUsable(byProcess);
         if (best != IntPtr.Zero) return best;
 
-        best = PickLargestUsable(byTitle);
-        if (best != IntPtr.Zero) return best;
+        // Only trust title-only matches when the user gave an explicit --window,
+        // so we never accidentally narrate Explorer/Chrome.
+        if (explicitMatch)
+        {
+            best = PickLargestUsable(byTitle);
+            if (best != IntPtr.Zero) return best;
+        }
 
         // Fall back to the first visible candidate even if temporarily 0x0.
         foreach (var w in byProcess)
             if (Native.IsWindowVisible(w.Hwnd)) return w.Hwnd;
-        foreach (var w in byTitle)
-            if (Native.IsWindowVisible(w.Hwnd)) return w.Hwnd;
 
         return IntPtr.Zero;
     }
+
+    private static readonly HashSet<string> NonGameProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer", "chrome", "msedge", "firefox", "brave", "opera",
+        "notepad", "code", "devenv", "WindowsTerminal", "powershell", "pwsh", "cmd"
+    };
 
     private static IntPtr PickLargestUsable(List<WindowInfo> windows)
     {

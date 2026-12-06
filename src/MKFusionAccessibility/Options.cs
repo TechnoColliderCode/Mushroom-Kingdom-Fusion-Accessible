@@ -16,6 +16,9 @@ internal sealed class Options
     public string? SaveShot;
     public long Hwnd;
     public Rectangle? Region;
+    public bool SkipGreyed = true;
+    public double GreyLum = 168;
+    public double GreySat = 42;
 
 
     public static Options Parse(string[] args)
@@ -63,6 +66,18 @@ internal sealed class Options
                 case "--region":
                     o.Region = ParseRect(Next(args, ref i));
                     break;
+                case "--skip-greyed":
+                    o.SkipGreyed = true;
+                    break;
+                case "--no-skip-greyed":
+                    o.SkipGreyed = false;
+                    break;
+                case "--grey-lum":
+                    o.GreyLum = ParseDouble(Next(args, ref i), o.GreyLum);
+                    break;
+                case "--grey-sat":
+                    o.GreySat = ParseDouble(Next(args, ref i), o.GreySat);
+                    break;
                 default:
                     throw new ArgumentException("Unknown option: " + args[i]);
             }
@@ -80,6 +95,10 @@ internal sealed class Options
     }
 
     private static int ParseInt(string s, int fallback) => int.TryParse(s, out int v) ? v : fallback;
+
+    private static double ParseDouble(string s, double fallback) =>
+        double.TryParse(s, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : fallback;
 
     private static long ParseHwnd(string s)
     {
@@ -115,6 +134,9 @@ Options:
   --save-shot <png>  Save the captured game image to a PNG (debugging)
   --hwnd <hex>       Target a specific window handle (from --list-windows)
   --region <x,y,w,h> Only OCR part of the game window (e.g. a HUD or dialog box)
+  --no-skip-greyed   Read ALL text, including greyed-out/disabled menu items
+  --grey-lum <n>     Luminance under which grey text is treated as disabled (default 168)
+  --grey-sat <n>     Saturation under which text is treated as grey (default 42)
   --selftest         Run the OCR engine on a generated test image
   --verbose, -v      Print every OCR read to the console
   -h, --help         Show this help

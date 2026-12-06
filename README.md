@@ -16,6 +16,8 @@ on-screen text (menus, dialogs, HUD values) read out loud.
 - Uses the built-in **Windows OCR** engine to read text from the game screen.
 - Waits for text to be stable, removes duplicates, and speaks new text through
   your screen reader.
+- Skips greyed-out (disabled/unavailable) menu items, so only options you can
+  actually choose are read.
 - Provides global hotkeys to toggle narration, read the current screen on demand,
   and repeat the last announcement.
 
@@ -61,6 +63,9 @@ MKFusionAccessibility [options]
   --interval <ms>     Capture + OCR interval in milliseconds (default: 700)
   --stable <n>        Reads required before new text is spoken (default: 2)
   --region <x,y,w,h>  Only OCR part of the game window (e.g. a HUD or dialog box)
+  --no-skip-greyed   Also read greyed-out/disabled menu items
+  --grey-lum <n>     Luminance below which grey text counts as disabled (default 168)
+  --grey-sat <n>     Saturation below which text counts as "grey" (default 42)
   --list-windows      List visible windows (helps find the game window)
   --once              Capture + OCR a single time, print it, then exit
   --save-shot <png>   Save the captured game image to a PNG (debugging)
@@ -103,6 +108,31 @@ MKFusionAccessibility.exe --region 0,0,1280,120 --verbose
 
 Use `--save-shot shot.png --once` to capture the game image and figure out the
 coordinates.
+
+### Skipping greyed-out (disabled) options
+
+Many menus show unavailable options in a dim, grey colour. Reading those wastes
+time, so by default the narrator analyses the colour of each line and skips text
+that is **both dim and neutral (grey)**. Bright white and coloured text are always
+kept, which is what active options and headings look like.
+
+You can tune or disable this behaviour:
+
+```powershell
+# Read everything, including disabled items
+MKFusionAccessibility.exe --no-skip-greyed
+
+# Make detection more/less aggressive (higher = more text treated as disabled)
+MKFusionAccessibility.exe --grey-lum 185 --grey-sat 55
+```
+
+Run with `--verbose` to see the measured luminance/saturation and the grey/keep
+decision for every line while you calibrate:
+
+```
+[line] grey=True  lum=112 sat=8  "BONUS GAME"
+[line] grey=False lum=236 sat=6  "START GAME"
+```
 
 ## Speech engines
 

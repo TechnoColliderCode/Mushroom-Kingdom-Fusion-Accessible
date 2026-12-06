@@ -60,6 +60,12 @@ internal static class Program
         var stabilizer = new TextStabilizer(opts.StableReads);
         IntPtr fixedHwnd = opts.Hwnd != 0 ? new IntPtr(opts.Hwnd) : IntPtr.Zero;
         bool once = opts.Once;
+        var grey = new GreyFilter
+        {
+            Enabled = opts.SkipGreyed,
+            MinLuminance = opts.GreyLum,
+            MinSaturation = opts.GreySat
+        };
 
         Hotkeys.Start(
             toggle: () =>
@@ -132,10 +138,10 @@ internal static class Program
                 ocrSource = cropped;
             }
 
-            string text;
+            List<OcrLineResult> lines;
             try
             {
-                text = OcrReader.Recognize(ocrSource);
+                lines = OcrReader.RecognizeLines(ocrSource, grey);
             }
             catch (Exception ex)
             {
@@ -147,7 +153,15 @@ internal static class Program
             }
             cropped?.Dispose();
 
-            string norm = TextStabilizer.Normalize(text);
+            var kept = new List<string>();
+            foreach (var ln in lines)
+            {
+                if (opts.Verbose)
+                    Console.WriteLine($"[line] grey={ln.Greyed} lum={ln.Luminance:F0} sat={ln.Saturation:F0} \"{ln.Text}\"");
+                if (!ln.Greyed && ln.Text.Length > 0) kept.Add(ln.Text);
+            }
+
+            string norm = TextStabilizer.Normalize(string.Join("\n", kept));
             if (opts.Verbose || once) Console.WriteLine("[ocr] " + norm);
 
             if (once)
