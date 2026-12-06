@@ -1,0 +1,14 @@
+# Build output
+bin/
+obj/
+*.user
+.vs/
+
+# Local speech bridge libraries (not redistributed; obtain these yourself)
+UniversalSpeech.dll
+nvdaControllerClient32.dll
+nvdaControllerClient64.dll
+
+# OS junk
+Thumbs.db
+desktop.ini
