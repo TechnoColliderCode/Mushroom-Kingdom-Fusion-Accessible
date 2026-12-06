@@ -10,10 +10,11 @@ internal sealed class Options
     public bool SelfTest;
     public bool Verbose;
     public bool Once;
-    public string WindowMatch = "fusion";
-    public int IntervalMs = 700;
-    public int StableReads = 2;
+    public string WindowMatch = "";
+    public int IntervalMs = 400;
+    public int StableReads = 1;
     public string? SaveShot;
+    public string? OcrFile;
     public long Hwnd;
     public Rectangle? Region;
     public bool SkipGreyed = true;
@@ -59,6 +60,9 @@ internal sealed class Options
                     break;
                 case "--save-shot":
                     o.SaveShot = Next(args, ref i);
+                    break;
+                case "--ocr-file":
+                    o.OcrFile = Next(args, ref i);
                     break;
                 case "--hwnd":
                     o.Hwnd = ParseHwnd(Next(args, ref i));
@@ -126,12 +130,13 @@ Usage:
   MKFusionAccessibility [options]
 
 Options:
-  --window <text>    Match the game window by title/process substring (default: fusion)
-  --interval <ms>    Capture + OCR interval in milliseconds (default: 700)
-  --stable <n>       Reads required before new text is spoken (default: 2)
+  --window <text>    Match the game window by title/process substring (default: auto-detect the game process)
+  --interval <ms>    Capture + OCR interval in milliseconds (default: 400)
+  --stable <n>       Reads required before new text is spoken (default: 1)
   --list-windows     List visible windows (helps find the game window)
   --once             Capture + OCR a single time, print it, then exit
   --save-shot <png>  Save the captured game image to a PNG (debugging)
+  --ocr-file <png>   OCR an existing image file and print the lines (debugging)
   --hwnd <hex>       Target a specific window handle (from --list-windows)
   --region <x,y,w,h> Only OCR part of the game window (e.g. a HUD or dialog box)
   --no-skip-greyed   Read ALL text, including greyed-out/disabled menu items

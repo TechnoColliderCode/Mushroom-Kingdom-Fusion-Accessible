@@ -126,6 +126,30 @@ internal static class OcrReader
         return sb.ToString();
     }
 
+    /// <summary>Sort lines into natural reading order: top-to-bottom, then left-to-right.</summary>
+    public static List<OcrLineResult> OrderReading(List<OcrLineResult> lines)
+    {
+        if (lines.Count <= 1) return lines;
+
+        var heights = lines.Where(l => l.Bounds.Height > 0).Select(l => (double)l.Bounds.Height)
+                           .OrderBy(h => h).ToList();
+        double medH = heights.Count > 0 ? heights[heights.Count / 2] : 20;
+        double band = Math.Max(8.0, medH * 0.6);
+
+        return lines
+            .Select((l, i) => new
+            {
+                Line = l,
+                Index = i,
+                Row = (int)Math.Round((l.Bounds.Y + l.Bounds.Height / 2.0) / band)
+            })
+            .OrderBy(t => t.Row)
+            .ThenBy(t => t.Line.Bounds.X)
+            .ThenBy(t => t.Index)
+            .Select(t => t.Line)
+            .ToList();
+    }
+
     // Estimate the luminance and saturation of the "text" pixels inside a line box.
     private static (double lum, double sat) AnalyzeColors(Bitmap bmp, Rectangle r)
     {

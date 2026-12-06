@@ -33,6 +33,31 @@ internal static class Program
         if (opts.ShowHelp) { Options.PrintHelp(); return 0; }
         if (opts.ListWindows) { GameWindow.PrintAll(); return 0; }
 
+        if (opts.OcrFile != null)
+        {
+            try
+            {
+                using var img = new Bitmap(opts.OcrFile);
+                var g = new GreyFilter
+                {
+                    Enabled = opts.SkipGreyed,
+                    MinLuminance = opts.GreyLum,
+                    MinSaturation = opts.GreySat
+                };
+                var fileLines = OcrReader.OrderReading(OcrReader.RecognizeLines(img, g));
+                Console.WriteLine($"[ocr-file] {opts.OcrFile} ({img.Width}x{img.Height})");
+                foreach (var ln in fileLines)
+                    Console.WriteLine($"[line] grey={ln.Greyed} lum={ln.Luminance:F0} sat={ln.Saturation:F0} " +
+                                      $"box={ln.Bounds.X},{ln.Bounds.Y},{ln.Bounds.Width},{ln.Bounds.Height} \"{ln.Text}\"");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[ocr-file] " + ex.Message);
+                return 1;
+            }
+        }
+
         Speech.Initialize();
         Console.WriteLine("MKFusion Accessibility - screen reader narrator");
         Console.WriteLine("Speech backend: " + Speech.BackendName);
@@ -82,6 +107,7 @@ internal static class Program
 
         bool warnedNotFound = false;
         IntPtr currentTarget = IntPtr.Zero;
+        string lastCaptureMethod = "";
 
         while (!_exit)
         {
@@ -119,6 +145,12 @@ internal static class Program
                 continue;
             }
 
+            if (opts.Verbose && ScreenCapture.LastMethod != lastCaptureMethod)
+            {
+                lastCaptureMethod = ScreenCapture.LastMethod;
+                Console.WriteLine("[capture] " + lastCaptureMethod);
+            }
+
             if (opts.SaveShot != null)
             {
                 try
@@ -153,15 +185,16 @@ internal static class Program
             }
             cropped?.Dispose();
 
-            var kept = new List<string>();
+            var kept = new List<OcrLineResult>();
             foreach (var ln in lines)
             {
                 if (opts.Verbose)
                     Console.WriteLine($"[line] grey={ln.Greyed} lum={ln.Luminance:F0} sat={ln.Saturation:F0} \"{ln.Text}\"");
-                if (!ln.Greyed && ln.Text.Length > 0) kept.Add(ln.Text);
+                if (!ln.Greyed && ln.Text.Length > 0) kept.Add(ln);
             }
 
-            string norm = TextStabilizer.Normalize(string.Join("\n", kept));
+            kept = OcrReader.OrderReading(kept);
+            string norm = TextStabilizer.Normalize(string.Join("\n", kept.ConvertAll(l => l.Text)));
             if (opts.Verbose || once) Console.WriteLine("[ocr] " + norm);
 
             if (once)

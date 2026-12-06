@@ -59,9 +59,9 @@ To sanity-check that OCR works on your machine before starting the game:
 ```
 MKFusionAccessibility [options]
 
-  --window <text>     Match the game window by title/process substring (default: fusion)
-  --interval <ms>     Capture + OCR interval in milliseconds (default: 700)
-  --stable <n>        Reads required before new text is spoken (default: 2)
+  --window <text>     Match the game window by title/process substring (default: auto-detect the game process)
+  --interval <ms>     Capture + OCR interval in milliseconds (default: 400)
+  --stable <n>        Reads required before new text is spoken (default: 1)
   --region <x,y,w,h>  Only OCR part of the game window (e.g. a HUD or dialog box)
   --no-skip-greyed   Also read greyed-out/disabled menu items
   --grey-lum <n>     Luminance below which grey text counts as disabled (default 168)
@@ -69,6 +69,7 @@ MKFusionAccessibility [options]
   --list-windows      List visible windows (helps find the game window)
   --once              Capture + OCR a single time, print it, then exit
   --save-shot <png>   Save the captured game image to a PNG (debugging)
+  --ocr-file <png>    OCR an existing image file and print the lines (debugging)
   --hwnd <hex>        Target a specific window handle (from --list-windows)
   --selftest          Run the OCR engine on a generated test image
   --verbose, -v       Print every OCR read to the console
@@ -160,8 +161,9 @@ Direct3D surface. That surface exposes nothing to Windows accessibility APIs, so
 screen readers see an empty window. This tool bridges that gap:
 
 1. It locates the game's render window (`TRunnerForm`).
-2. It captures the visible client area (screen-copy, with a `PrintWindow`
-   fallback).
+2. It captures the game's client area. When the game is on top it does a fast
+   screen copy; when another window covers it, it uses `PrintWindow` to read the
+   game's own render buffer, so it never reads the window sitting in front.
 3. It runs Windows OCR over the image.
 4. It normalizes the text, waits for it to stop changing, then speaks only new
    text, so you are not flooded with repeats.

@@ -6,6 +6,8 @@ namespace MKFusionAccessibility;
 
 internal static class ScreenCapture
 {
+    public static string LastMethod = "";
+
     public static Bitmap? CaptureClient(IntPtr hwnd)
     {
         if (!Native.GetClientRect(hwnd, out RECT cr)) return null;
@@ -14,14 +16,55 @@ internal static class ScreenCapture
         if (w <= 0 || h <= 0) return null;
 
         var pt = new POINT { X = 0, Y = 0 };
-        if (Native.ClientToScreen(hwnd, ref pt))
+        bool haveOrigin = Native.ClientToScreen(hwnd, ref pt);
+        bool occluded = !haveOrigin || IsOccluded(hwnd, pt.X, pt.Y, w, h);
+
+        // When the game is on top, screen-copy gives the full-fidelity frame.
+        if (!occluded)
         {
             var shot = CaptureScreenRegion(pt.X, pt.Y, w, h);
-            if (shot != null && !IsMostlyBlack(shot)) return shot;
+            if (shot != null && !IsMostlyBlack(shot)) { LastMethod = "screen"; return shot; }
             shot?.Dispose();
         }
 
-        return CapturePrintWindowClient(hwnd, w, h);
+        // Covered or minimized: PrintWindow renders the game's own buffer (works on
+        // this Direct3D/Fusion title even when other windows are on top).
+        var pw = CapturePrintWindowClient(hwnd, w, h);
+        if (pw != null) { LastMethod = "printwindow"; return pw; }
+
+        // Last resort when occluded: raw screen copy.
+        if (occluded && haveOrigin)
+        {
+            var fallback = CaptureScreenRegion(pt.X, pt.Y, w, h);
+            if (fallback != null && !IsMostlyBlack(fallback)) { LastMethod = "screen(fallback)"; return fallback; }
+            fallback?.Dispose();
+        }
+
+        LastMethod = "failed";
+        return null;
+    }
+
+    // True if any sampled point over the game's client area is owned by another process.
+    private static bool IsOccluded(IntPtr hwnd, int sx, int sy, int w, int h)
+    {
+        if (Native.IsIconic(hwnd)) return true;
+
+        Native.GetWindowThreadProcessId(hwnd, out uint target);
+        var samples = new (int x, int y)[]
+        {
+            (w / 2, h / 2), (w / 4, h / 4), (3 * w / 4, h / 4),
+            (w / 4, 3 * h / 4), (3 * w / 4, 3 * h / 4)
+        };
+
+        foreach (var (x, y) in samples)
+        {
+            var sp = new POINT { X = sx + x, Y = sy + y };
+            IntPtr top = Native.WindowFromPoint(sp);
+            if (top == IntPtr.Zero) return true;
+            Native.GetWindowThreadProcessId(top, out uint pid);
+            if (pid != target) return true;
+        }
+        return false;
     }
 
     public static Bitmap CaptureScreenRegion(int x, int y, int w, int h)
